@@ -57,5 +57,6 @@ export const up = async (db: Db): Promise<void> => {
     .createIndex(
       { 'receipt.receiptId': 1 },
       { name: 'tournament_prize_receipt_unique', unique: true },
+      undefined,
     )
 }
