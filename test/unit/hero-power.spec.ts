@@ -543,14 +543,10 @@ describe('HU-11 — aislamiento: el Poder es del héroe, no del jugador', () => 
   const perPlayerBook = (start: number): PowerBook => {
     let pool = start
     return {
-      spend: (heroId, amount) => {
-        void heroId
+      spend: (_heroId, amount) => {
         pool -= amount
       },
-      read: (heroId) => {
-        void heroId
-        return pool
-      },
+      read: () => pool,
     }
   }
 

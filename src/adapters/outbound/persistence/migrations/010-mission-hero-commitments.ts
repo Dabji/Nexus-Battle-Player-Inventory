@@ -47,6 +47,8 @@ export const up = async (db: Db): Promise<void> => {
       },
     },
   })
-  await db.collection('mission-hero-commitments').createIndex({ commitmentId: 1 }, { unique: true })
+  await db
+    .collection('mission-hero-commitments')
+    .createIndex({ commitmentId: 1 }, { unique: true }, undefined)
   await db.collection('mission-hero-commitments').createIndex({ playerId: 1, heroId: 1, status: 1 })
 }
