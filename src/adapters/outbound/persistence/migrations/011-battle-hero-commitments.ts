@@ -41,7 +41,9 @@ export const up = async (db: Db): Promise<void> => {
     },
   })
 
-  await db.collection('battle-hero-commitments').createIndex({ commitmentId: 1 }, { unique: true })
+  await db
+    .collection('battle-hero-commitments')
+    .createIndex({ commitmentId: 1 }, { unique: true }, undefined)
 
   // Un heroe, una batalla activa. El filtro parcial es lo que permite volver a
   // comprometerlo despues de liberar.
@@ -50,6 +52,7 @@ export const up = async (db: Db): Promise<void> => {
     .createIndex(
       { playerId: 1, heroId: 1 },
       { unique: true, partialFilterExpression: { status: 'ACTIVE' } },
+      undefined,
     )
 
   // La consulta del guard: «¿tiene este heroe un compromiso vigente?».

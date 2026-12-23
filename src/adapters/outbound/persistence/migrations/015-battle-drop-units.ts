@@ -26,6 +26,7 @@ export const up = async (db: Db): Promise<void> => {
     .createIndex(
       { battleId: 1, ownerId: 1, heroId: 1, slot: 1 },
       { unique: true, partialFilterExpression: { battleId: { $gt: '' } } },
+      undefined,
     )
 
   await db.createCollection('battle-drop-snapshots', {
