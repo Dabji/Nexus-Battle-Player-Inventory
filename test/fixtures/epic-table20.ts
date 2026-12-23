@@ -5,7 +5,7 @@ import type { HeroSubtype } from '../../src/domain/value-objects/hero-subtype'
  * Datos funcionales opacos de la Tabla 20, no payloads de Catalog.
  *
  * Fuente: "Proyecto integrador II 2 (1).md", Tabla 20 (pagina 31), y la
- * correccion de #206: https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/206#issuecomment-5440869020
+ * correccion de #206: https://github.com/Dabji/Nexus-Battle-Management/issues/206#issuecomment-5440869020
  *
  * El contrato actual de Catalog admite un specificEffect, pero no representa
  * todos los efectos compuestos de estas filas. Estas fixtures verifican que
