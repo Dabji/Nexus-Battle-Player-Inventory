@@ -1,10 +1,10 @@
 # Resolución de propietarios por producto (HU-38)
 
 Contrato interno de solo lectura que resuelve la brecha dejada por
-[`Nexus-Battle-Notifications#20`](https://github.com/Nexus-Battle-VI/Nexus-Battle-Notifications/pull/20):
+[`Nexus-Battle-Notifications#20`](https://github.com/Dabji/Nexus-Battle-Notifications/pull/20):
 Notifications necesita saber qué jugadores poseen un producto para dirigir una
-notificación de suspensión/reactivación (HU-38, [Management#46](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/46),
-[TASK #175](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/175)),
+notificación de suspensión/reactivación (HU-38, [Management#46](https://github.com/Dabji/Nexus-Battle-Management/issues/46),
+[TASK #175](https://github.com/Dabji/Nexus-Battle-Management/issues/175)),
 y no tenía forma de resolverlo sin acceder directamente a la base de datos de
 este servicio -algo que la frontera de datos entre contextos (ADR-005) prohíbe-.
 

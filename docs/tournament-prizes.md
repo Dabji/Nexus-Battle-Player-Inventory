@@ -1,7 +1,7 @@
 # HU-86 — destino durable de épicas
 
-Refs Nexus-Battle-VI/Nexus-Battle-Management#472, #493, #494 y #496.
-Adición compatible con [torneos-v3.0.0 revisión 5](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/docs/torneos-v3-hu85-20261007/docs/contracts/torneos-v3.0.0.md). No atribuye aprobación G2 ni aceptación del PO.
+Refs Dabji/Nexus-Battle-Management#472, #493, #494 y #496.
+Adición compatible con [torneos-v3.0.0 revisión 5](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/docs/torneos-v3-hu85-20261007/docs/contracts/torneos-v3.0.0.md). No atribuye aprobación G2 ni aceptación del PO.
 
 ## Ruta y permiso
 

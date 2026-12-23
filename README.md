@@ -1,246 +1,230 @@
-# Nexus-Battle-Player-Inventory
+<div align="center">
 
-Servicio de jugador e inventario de Nexus Battles VI. Implementa el bounded context **Player/Inventory**: qué objetos posee un jugador y en qué cantidad.
+<img src="docs/media/logo.webp" alt="The Nexus Battles VI" width="420" />
 
-Este repositorio contiene código y Pull Requests. No contiene Issues ni Product Backlog: la fuente única de verdad es [Nexus-Battle-Management](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management).
+# 🎒 Nexus Battles VI — Player-Inventory
 
-- **Team propietario:** Team Alfa
-- **Arquitectura interna:** Clean + Hexagonal, con puertos y adaptadores
-- **Base de datos objetivo:** MongoDB (ver limitaciones más abajo)
-- **Documentación técnica del sistema:** [Nexus-Battle-Infrastructure](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure)
-- **HU-11:** [Gestión y demo ejecutable del recurso Poder](docs/hu-11-power.md).
-- **HU-09 / HU-10:** [Acreditación de experiencia al héroe](docs/experience-grants.md): los dos orígenes (`MISSION_RIVAL_DEFEAT` y `MISSION_COMPLETION`), idempotencia y ledger.
-- **HU-31:** [Diseño, contrato y pruebas de efectos de épicas](docs/hu-31-epic-effects.md).
-- **HU-15 / HU-25:** [Contrato interno del héroe equipado para Combat](docs/equipped-hero-contract.md), con los efectos activos del equipamiento.
-- **HU-08:** [Diseño de la progresión: experiencia requerida por nivel](docs/hu-08-progresion.md), con el modelo de nivel y experiencia acumulada del héroe.
-- **HU-29:** [Diseño del bloqueo de equipamiento durante el combate](docs/hu-29-bloqueo-equipamiento-combate.md): el loadout de entrada permanece fijo mientras la batalla está activa. Y su implementación: [compromiso de héroe para una batalla](docs/battle-hero-commitments.md), la ruta interna que publica Combat y que hace real el bloqueo.
-- **HU-08:** [Diseño de la progresión: experiencia requerida por nivel](docs/hu-08-progresion.md), con el modelo de nivel y experiencia acumulada del héroe, y su [matriz de trazabilidad y criterios de prueba](docs/hu-08-matriz-de-pruebas.md).
+**Todo lo que un jugador posee: héroes, equipamiento, experiencia y cofres.**
 
-## La regla central: capacidad y apilado
+<img src="https://img.shields.io/badge/NestJS-11-E0234E?style=for-the-badge&logo=nestjs&logoColor=white" alt="NestJS 11" />
+<img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
+<img src="https://img.shields.io/badge/MongoDB-datos-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB datos" />
+<img src="https://img.shields.io/badge/Pruebas-88%20archivos-C21325?style=for-the-badge&logo=jest&logoColor=white" alt="Pruebas 88 archivos" />
+<img src="https://img.shields.io/badge/Licencia-MIT-F2C14E?style=for-the-badge" alt="Licencia MIT" />
 
-Un inventario tiene una capacidad expresada en **ranuras distintas**, no en unidades totales.
+<img src="docs/media/demo.gif" alt="Selección de héroe entre los ocho tipos y equipamiento de un Guerrero Tanque en Mi Inventario" width="800" />
 
-```text
-capacidad 2, inventario vacio
+[🎯 Qué hace](#-qué-hace) · [🧱 Arquitectura](#-arquitectura) · [⭐ Héroe](#-del-inventario-a-la-batalla) · [🔧 Cómo se hizo](#-cómo-se-hizo) · [🚀 Pruébalo](#-pruébalo-en-tu-equipo) · [🇺🇸 English](#-english)
 
-  anadir 3 pociones   -> 1 ranura ocupada, 3 unidades
-  anadir 4 pociones   -> 1 ranura ocupada, 7 unidades   (apila, no consume ranura)
-  anadir 1 espada     -> 2 ranuras ocupadas             (objeto nuevo, consume ranura)
-  anadir 1 escudo     -> rechazado: inventario completo
-  anadir 9 pociones   -> permitido aunque este completo (apila sobre ranura existente)
+</div>
+
+---
+
+## 🎯 Qué hace
+
+Player-Inventory responde a dos preguntas: **qué tiene cada jugador** y **qué héroe lleva preparado**. Combat, Missions y Tournament le piden el héroe equipado; Commerce, Auction y los cofres le entregan objetos.
+
+|                     |                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 🧙 **Héroes**       | Ocho tipos: Guerrero Tanque y de Armas, Mago de Fuego y de Hielo, Pícaro de Veneno y de Machete, Chamán y Médico |
+| 🛡️ **Equipamiento** | Hasta 2 armas, 6 piezas de armadura y 2 ítems por héroe                                                          |
+| ⭐ **Progresión**   | Niveles del 1 al 8; las habilidades se desbloquean en los niveles 1, 3 y 5                                       |
+| 🎁 **Entregas**     | Compras, cofres, objetos del rival, subastas y premios de torneo                                                 |
+| 🔒 **Compromisos**  | Un objeto en subasta o un héroe en batalla no se puede tocar                                                     |
+| 📦 **Capacidad**    | 200 espacios distintos; las unidades repetidas se apilan                                                         |
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/media/inventario.webp" alt="Mi Inventario en tema oscuro" /><br /><sub>Mi Inventario</sub></td>
+<td align="center" width="50%"><img src="docs/media/inventario-claro.webp" alt="Mi Inventario en tema claro" /><br /><sub>También en tema claro</sub></td>
+</tr>
+</table>
+
+<sub>Las pantallas son de [Nexus-Battle-Web](https://github.com/Dabji/Nexus-Battle-Web), grabadas con datos de prueba.</sub>
+
+## 🧱 Arquitectura
+
+Clean + Hexagonal: el dominio no conoce NestJS ni la base de datos, y ESLint lo comprueba en cada PR.
+
+```mermaid
+flowchart LR
+  web["🎮 Web"] -->|"HTTP + token"| entrada
+  otros["⚔️ Combat · 🗺️ Missions<br/>🔨 Auction · 🛒 Commerce"] -->|"HTTP firmado (HMAC)"| entrada
+  subgraph srv["🎒 Player-Inventory"]
+    direction LR
+    entrada["Adaptadores<br/>de entrada"] --> casos["Casos de uso"] --> dominio["Dominio<br/>inventario, héroe, nivel"]
+    casos --> salida["Adaptadores<br/>de salida"]
+  end
+  salida --> base[("MongoDB")]
+  salida -->|"qué es cada producto"| cat["📚 Catalog"]
 ```
 
-Retirar unidades hasta agotarlas **elimina la ranura**, de modo que no quedan ranuras vacías ocupando capacidad.
+- El inventario se guarda como **un solo documento**: o cambia entero o no cambia.
+- Este servicio sabe **cuántos** tienes; Catalog sabe **qué son**. No duplica nombres ni precios.
+- Cada entrega lleva un identificador de operación: repetirla **no da el objeto dos veces**.
+- Pedir el inventario de otra persona responde «no existe», no «prohibido».
 
-## Verificacion de identidad
+## ⭐ Del inventario a la batalla
 
-El servicio comprueba el testimonio que acompana a cada peticion contra el JWKS del user pool de Cognito ([ADR-004](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/main/docs/adr/ADR-004-identity-directory.md)). Se verifica el **token de acceso**, no el de identidad: el de identidad describe al usuario para la interfaz, el de acceso es el que autoriza y el unico cuyo `client_id` puede comprobarse.
-
-La comprobacion de firma la hace [`aws-jwt-verify`](https://github.com/awslabs/aws-jwt-verify). **No se implementa verificacion criptografica a mano**: es la clase de codigo donde un error sutil no falla, sino que acepta tokens falsificados en silencio.
-
-**La proteccion es el comportamiento por defecto.** El guard se registra de forma global y hay que excluir explicitamente lo que deba ser publico con `@Public()`. Al reves, cualquier endpoint nuevo naceria desprotegido y ese olvido no falla ninguna prueba.
-
-| Ruta                                            | Proteccion                                 |
-| ----------------------------------------------- | ------------------------------------------ |
-| `GET /api/inventories/:ownerId`                 | Testimonio valido **y `ownerId` == `sub`** |
-| `POST /api/inventories/:ownerId/items`          | Testimonio valido **y `ownerId` == `sub`** |
-| `POST /api/inventories/:ownerId/items/removals` | Testimonio valido **y `ownerId` == `sub`** |
-| `GET /api/health/*`                             | **Publica**                                |
-
-### El `ownerId` de la URL tiene que coincidir con el testimonio
-
-Antes bastaba cambiarlo para leer, llenar o **vaciar** el inventario de cualquier jugador. El identificador sigue en la ruta porque identifica el recurso; lo que cambia es que ahora tiene que coincidir con el sujeto verificado.
-
-Un inventario ajeno responde **404 y no 403**: distinguirlos confirmaria que ese jugador existe, y con eso se puede enumerar quien juega. Un administrador queda exento.
-
-### Un binario de produccion sin autenticacion no arranca
-
-Con `NODE_ENV=production` y `AUTH_MODE=disabled`, `loadConfig` lanza `ConfigurationError` y el servicio **no llega a escuchar**. Es la traduccion en codigo del blocker de ADR-004: un aviso en el registro se pasa por alto; un arranque que falla, no.
-
-| Variable             | Efecto                                                                      |
-| -------------------- | --------------------------------------------------------------------------- |
-| `AUTH_MODE=disabled` | Se atribuye la **identidad anonima** a toda peticion. Solo desarrollo local |
-| `AUTH_MODE=jwt`      | Exige `COGNITO_USER_POOL_ID` y `COGNITO_CLIENT_ID`                          |
-
-Con `disabled` no se deja pasar sin mas: se atribuye el sujeto literal `anonymous` con todos los roles. Sin proveedor **no se sabe** quien realiza la peticion, y el dato que se guarde debe decirlo. Un registro firmado por `anonymous` es honesto; uno firmado por un identificador sin verificar, no.
-
-**El despliegue corre con `AUTH_MODE=jwt`**, no con `disabled`: este servicio verifica de verdad quien realiza cada peticion, comprobado de extremo a extremo. `disabled` sigue existiendo para desarrollo local, y con `NODE_ENV=production` impide arrancar.
-
-### De donde sale el rol que este servicio aplica
-
-Los roles llegan en el claim `cognito:groups`. **Los grupos que no corresponden a un rol conocido se descartan**: aceptarlos convertiria el pool en una fuente de roles arbitrarios, donde bastaria crear un grupo con cualquier nombre para inventar un permiso.
-
-Ese claim no lo llena el proveedor por su cuenta. **La fuente de verdad del rol
-es Account**, que lo guarda en `account_roles` (PostgreSQL) y lo refleja en los
-grupos del pool para que viaje dentro del testimonio. Conviene saberlo por dos
-motivos:
-
-- Este servicio **no debe consultar el rol a Account** en cada peticion. Lo lee
-  del testimonio, que ya viene firmado, y por eso una caida de Account no tumba
-  la autorizacion de este servicio.
-- Un rol recien concedido **no aparece hasta que se emite un testimonio nuevo**.
-  El anterior sigue siendo valido y sigue diciendo lo que decia cuando se emitio.
-
-Hasta el 2026-08-29 ese reflejo no existia: Account escribia el rol en su base y
-el testimonio viajaba sin `cognito:groups`, de modo que este servicio veia **sin
-ningun rol** a quien se hubiera registrado. No daba sintoma porque ninguna puerta
-de este servicio pide `PLAYER`, pero la divergencia era invisible, no
-inexistente.
-
-## Persistencia
-
-MongoDB con el **driver oficial** ([ADR-012](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/main/docs/adr/ADR-012-orm-odm.md)). No hay ODM: el documento que se guarda es exactamente el que se lee en el adaptador.
-
-| Variable                    | Efecto                                                       |
-| --------------------------- | ------------------------------------------------------------ |
-| `PERSISTENCE_DRIVER=memory` | Repositorio en proceso. **El estado se pierde al reiniciar** |
-| `PERSISTENCE_DRIVER=mongo`  | Adaptador real. Exige `MONGODB_URI`                          |
-
-### El esquema no se migra al arrancar
-
-```bash
-npm run migrate
+```mermaid
+flowchart LR
+  a["Héroe<br/>y nivel"] --> d["Estadísticas<br/>efectivas"]
+  b["Armas, armadura<br/>e ítems"] --> d
+  c["Épica<br/>equipada"] --> d
+  d --> e["⚔️ Combat<br/>empieza la batalla"]
+  e --> f["🔒 Equipo<br/>bloqueado"]
+  f --> g["Termina:<br/>experiencia y premios"]
 ```
 
-Es un paso explícito del despliegue, y el motivo es concreto: migrar desde el arranque hace que **varias réplicas migren a la vez**, y que un despliegue con una migración rota deje el servicio en **bucle de reinicio** en lugar de fallar una sola vez, de forma visible.
+| Nivel                  |  2  |  3  |  4  |  5  |  6  |  7   |  8   |
+| ---------------------- | :-: | :-: | :-: | :-: | :-: | :--: | :--: |
+| Experiencia para subir | 100 | 300 | 500 | 700 | 900 | 1100 | 1300 |
 
-MongoDB no trae migrador, así que hay uno propio: una colección `_migrations` con el nombre como `_id`, cuya unicidad da exclusión mutua real. Si el proceso muere a medias, la siguiente ejecución se niega a continuar y dice cuál quedó incompleta.
+Mientras dura la batalla el equipamiento queda **congelado**: cambiar de espada a mitad de una pelea no sirve de nada.
 
-### Las ranuras van embebidas, y eso decide lo demás
+## 🔧 Cómo se hizo
 
-No están en otra colección. No tienen sentido fuera de su inventario, están acotadas por la capacidad y se leen y escriben siempre con él.
+A cargo de **Team Alfa**. Nació como un inventario sencillo y terminó siendo el centro del juego: casi todos los demás servicios lo consultan o le entregan algo.
 
-La consecuencia práctica es la que importa: el agregado entero es **un documento**, y en MongoDB la escritura de un documento ya es atómica. **No hace falta transacción.**
+**Lo que se complicó**
 
-El identificador del propietario es el `_id`: un jugador tiene exactamente un inventario, así que MongoDB garantiza esa unicidad sin índice adicional.
+- **La imagen no arrancaba en AWS.** Publicábamos solo para procesadores Intel y los servidores eran ARM. En la máquina de cada quien funcionaba; en la real, no. Desde entonces el CI publica para las dos.
+- **Un identificador que no era UUID.** Al equipar, el servicio rechazaba identificadores válidos del catálogo. Y al revés, Combat enviaba uno legible donde aquí se exigía un UUID, y los cofres no llegaban. Un contrato se prueba con datos reales de los dos lados.
+- **La consulta que podía cambiar de sentido.** El análisis de seguridad avisó de que un filtro de MongoDB construido con un objeto no falla: significa otra cosa. No era explotable, pero la validación se movió también junto a la consulta.
 
-### Los recuentos son `Int32`
+## 🚀 Pruébalo en tu equipo
 
-El driver guardaría un `number` como `double` de BSON, y **un recuento no es un número con decimales**.
-
-Aquí **sí** se deja promocionar el entero, a diferencia de Catalog y Commerce: allí el dinero es de 64 bits y no cabe en el número de JavaScript. Un `int32` siempre cabe exacto, así que no hay nada que perder.
-
-### Dos invariantes que el validador no puede expresar
-
-Y conviene decirlo, porque un validador que aparenta cubrirlas sería peor que no tenerlo:
-
-| Invariante                          | Por qué `$jsonSchema` no llega                               |
-| ----------------------------------- | ------------------------------------------------------------ |
-| Sin objetos repetidos entre ranuras | `uniqueItems` compara documentos completos, no una propiedad |
-| Ranuras ≤ capacidad                 | Sería comparar un campo con otro                             |
-
-Las comprueba la traducción al leer, y hay pruebas contra el motor real que escriben justo esos documentos: el validador los acepta —a propósito— y la lectura falla.
-
-### La versión del driver está fijada en la línea 6.x
-
-La `7.6.0` **no conecta** con MongoDB 8.0. Queda registrado en ADR-012.
-
-### Pruebas contra el motor real
+Necesitas **Node.js 24**. Por defecto guarda en memoria, así que no hace falta Docker ni base de datos:
 
 ```bash
-npm run test:db
-```
-
-Levantan MongoDB 8.0 en un contenedor con Testcontainers. **Necesitan Docker**, y por eso están fuera de `npm test`: quien trabaja en el dominio o en los casos de uso no debería necesitarlo. El CI ejecuta ambas suites.
-
-Lo que comprueban no se puede comprobar de otra forma: que las restricciones existan de verdad y que el guardado haga lo que dice. Un doble de prueba habría pasado con un esquema equivocado.
-
-## Requisitos
-
-| Herramienta | Versión                                       |
-| ----------- | --------------------------------------------- |
-| Node.js     | 24 LTS (`.nvmrc` fija el major 24)            |
-| npm         | 11 o superior                                 |
-| Docker      | opcional, para construir y ejecutar la imagen |
-
-Este repositorio usa **npm** y `package-lock.json`. No se utilizan pnpm ni yarn.
-
-## Puesta en marcha
-
-```bash
-nvm use
+git clone https://github.com/Dabji/Nexus-Battle-Player-Inventory.git
+cd Nexus-Battle-Player-Inventory
 npm ci
-cp .env.example .env
-npm run dev
+npm run build
+npm start
 ```
 
-Con la configuración por defecto el servicio arranca con el repositorio en memoria: no requiere base de datos ni servicios externos.
+|                         |                                          |
+| ----------------------- | ---------------------------------------- |
+| Documentación de la API | <http://localhost:3002/api/docs>         |
+| Estado del servicio     | <http://localhost:3002/api/health/ready> |
 
-Documentación interactiva de la API en `http://localhost:3002/api/docs`.
+Arranca vacío: el inventario aparece cuando otro servicio entrega un producto. La experiencia completa se ve desde [Nexus-Battle-Web](https://github.com/Dabji/Nexus-Battle-Web).
 
-## API
+<details>
+<summary><b>🧪 Pruebas</b></summary>
 
-| Método | Ruta                                       | Descripción                                                    |
-| ------ | ------------------------------------------ | -------------------------------------------------------------- |
-| `GET`  | `/api/inventories/:ownerId`                | Recupera el inventario de un jugador                           |
-| `POST` | `/api/inventories/:ownerId/items`          | Añade unidades de un objeto                                    |
-| `POST` | `/api/inventories/:ownerId/items/removals` | Retira unidades de un objeto                                   |
-| `GET`  | `/api/health/live`                         | El proceso responde. No consulta dependencias                  |
-| `GET`  | `/api/health/ready`                        | Evalúa las dependencias reales. Responde `503` si alguna falla |
-| `GET`  | `/api/version`                             | Servicio, versión y entorno                                    |
+```bash
+npm run test:unit
+npm run test:integration
+npm run test:coverage   # falla por debajo del 80 %
+npm run test:db         # MongoDB real con Testcontainers; requiere Docker
+```
 
-El alta crea el inventario si el jugador todavía no tiene uno: un jugador sin inventario y un inventario vacío son el mismo estado de negocio, y obligar a un alta previa solo añadiría un paso sin significado.
+</details>
 
-## Scripts
-
-Los mismos que el resto de servicios del producto: `dev`, `build`, `start`, `start:prod`, `typecheck`, `lint`, `lint:fix`, `format`, `format:check`, `test`, `test:unit`, `test:integration`, `test:coverage`. La cobertura mínima exigida es del **80 %** y está configurada como umbral en Jest.
-
-## Estructura
+<details>
+<summary><b>📁 Estructura</b></summary>
 
 ```text
 src/
-  domain/            Inventory, CapacityPolicy, objetos de valor y eventos.
-  application/       Casos de uso, puertos, DTO y errores.
-  adapters/
-    inbound/http/    Controladores y contratos HTTP.
-    outbound/        Persistencia y utilidades de sistema.
-  infrastructure/    Configuracion, observabilidad, salud y raiz de composicion.
-test/
-  unit/              Pruebas unitarias por capa.
-  integration/       API real levantada con el modulo completo.
+├── domain/          Inventario, equipamiento y progresión, sin dependencias
+├── application/     Casos de uso y puertos
+├── adapters/        HTTP, MongoDB y cliente de Catalog
+└── infrastructure/  Configuración, migraciones, salud y arranque
 ```
 
-El dominio no importa NestJS, SDK de AWS, ORM, HTTP ni drivers de base de datos, y la capa de aplicación no conoce adaptadores concretos. La restricción se verifica en CI mediante reglas de ESLint.
+</details>
 
-## Versión de TypeScript
+## 📖 Documentación
 
-**TypeScript 5.9.3**, no 7, porque `@nestjs/cli@11.0.24` la declara como dependencia directa. Es la misma decisión que en el resto de servicios NestJS del producto y está registrada en ADR-002.
+- [Guía técnica](docs/guia-tecnica.md): contratos, configuración y detalle de cada historia
+- [Arquitectura](docs/architecture.md) · [Héroe equipado](docs/equipped-hero-contract.md) · [Progresión](docs/hu-08-progresion.md) · [Poder](docs/hu-11-power.md)
+- [Entregas de compra](docs/purchase-grants.md) · [Objetos en subasta](docs/auction-commitments.md) · [Premios de torneo](docs/tournament-prizes.md) · [Épicas](docs/hu-31-epic-effects.md)
+- [🎓 Aprende con este repositorio](LEARN.md) · [Cómo contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Cambios](CHANGELOG.md)
 
-## Docker
+## 🧩 Parte de Nexus Battles VI
 
-```bash
-docker build -t nexus-battle-player-inventory:local .
-docker run --rm -p 3002:3002 nexus-battle-player-inventory:local
-```
+|     | Repositorio                                                            | Qué hace                                   | Datos / tecnología |
+| --- | ---------------------------------------------------------------------- | ------------------------------------------ | ------------------ |
+| 🎮  | [Web](https://github.com/Dabji/Nexus-Battle-Web)                       | La aplicación: todo lo que ve el jugador   | React              |
+| 🔐  | [Account](https://github.com/Dabji/Nexus-Battle-Account)               | Registro, sesión, roles y sanciones        | PostgreSQL         |
+| 🎒  | **Player-Inventory** ← estás aquí                                      | Héroes, equipamiento, cofres e inventario  | MongoDB            |
+| 📚  | [Catalog](https://github.com/Dabji/Nexus-Battle-Catalog)               | Productos, habilidades y su administración | MongoDB            |
+| 🛒  | [Commerce](https://github.com/Dabji/Nexus-Battle-Commerce)             | Carrito, pedidos y pago simulado           | PostgreSQL         |
+| ⚔️  | [Combat](https://github.com/Dabji/Nexus-Battle-Combat)                 | Batallas por turnos, chat e IA de combate  | MongoDB            |
+| 🗺️  | [Missions](https://github.com/Dabji/Nexus-Battle-Missions)             | Misiones, dificultades y recompensas       | PostgreSQL         |
+| 🏆  | [Tournament](https://github.com/Dabji/Nexus-Battle-Tournament)         | Torneos de doble eliminación               | PostgreSQL         |
+| 🔨  | [Auction](https://github.com/Dabji/Nexus-Battle-Auction)               | Subastas, pujas y puja automática          | PostgreSQL         |
+| 💰  | [Wallet](https://github.com/Dabji/Nexus-Battle-Wallet)                 | Créditos, reservas y apuestas              | PostgreSQL         |
+| 💬  | [Community](https://github.com/Dabji/Nexus-Battle-Community)           | Comentarios, reseñas y moderación          | PostgreSQL         |
+| 🔔  | [Notifications](https://github.com/Dabji/Nexus-Battle-Notifications)   | Avisos en la campana y correos             | MongoDB            |
+| 🤖  | [Chatbot](https://github.com/Dabji/Nexus-Battle-Chatbot)               | Asistente propio en Python, sin LLM        | PostgreSQL         |
+| ☁️  | [Infrastructure](https://github.com/Dabji/Nexus-Battle-Infrastructure) | AWS con Terraform, ADR y despliegue        | Terraform          |
+| 📋  | [Management](https://github.com/Dabji/Nexus-Battle-Management)         | Backlog, historias de usuario y Scrum      | GitHub Projects    |
 
-La imagen es multi-etapa, se ejecuta con el usuario sin privilegios `node`, incluye solo dependencias de producción y no contiene secretos.
+## 👥 Quiénes lo construyeron
 
-## Limitaciones conocidas del alcance actual
+<table>
+<tr>
+<td align="center" width="140"><a href="https://github.com/Dabji"><img src="https://github.com/Dabji.png?size=120" width="64" alt="Dabji" /><br /><sub><b>Dabji</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/josemora090525"><img src="https://github.com/josemora090525.png?size=120" width="64" alt="josemora090525" /><br /><sub><b>josemora090525</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/StonksUp"><img src="https://github.com/StonksUp.png?size=120" width="64" alt="StonksUp" /><br /><sub><b>StonksUp</b></sub></a><br /><sub>Team Alfa</sub></td>
+<td align="center" width="140"><a href="https://github.com/mateo181230-cmyk"><img src="https://github.com/mateo181230-cmyk.png?size=120" width="64" alt="mateo181230-cmyk" /><br /><sub><b>mateo181230-cmyk</b></sub></a><br /><sub>Team Beta</sub></td>
+<td align="center" width="140"><a href="https://github.com/MEDINAX-JUAN"><img src="https://github.com/MEDINAX-JUAN.png?size=120" width="64" alt="MEDINAX-JUAN" /><br /><sub><b>MEDINAX-JUAN</b></sub></a><br /><sub>Team Beta</sub></td>
+<td align="center" width="140"><a href="https://github.com/Richard117297"><img src="https://github.com/Richard117297.png?size=120" width="64" alt="Richard117297" /><br /><sub><b>Richard117297</b></sub></a><br /><sub>Team Alfa</sub></td>
+</tr>
+<tr>
+<td align="center" width="140"><a href="https://github.com/Santiagovi2006"><img src="https://github.com/Santiagovi2006.png?size=120" width="64" alt="Santiagovi2006" /><br /><sub><b>Santiagovi2006</b></sub></a><br /><sub>Team Gama</sub></td>
+<td align="center" width="140"><a href="https://github.com/oscarsantoya"><img src="https://github.com/oscarsantoya.png?size=120" width="64" alt="oscarsantoya" /><br /><sub><b>oscarsantoya</b></sub></a><br /><sub>Team Gama</sub></td>
+</tr>
+</table>
 
-- **La persistencia por defecto es en memoria y se pierde al reiniciar.** Con `PERSISTENCE_DRIVER=mongo` opera el adaptador real sobre MongoDB con el driver oficial, probado contra un motor en contenedor. El repositorio en memoria no es un resto del andamiaje: es lo que permite probar el dominio y los casos de uso **sin Docker**. El driver está fijado en la línea `6.x`: la `7.6.0` no conecta con MongoDB 8.0.
-- El servicio **no valida que el objeto exista en el catálogo** ni que el jugador exista en Account. Comprobarlo requeriría una llamada sincrónica entre servicios o una réplica local del catálogo; ambas son decisiones de integración que corresponden a ADR-006 y no se toman de facto aquí.
-- La capacidad es fija por configuración del dominio. Capacidades distintas por tipo de jugador son una extensión natural que el modelo ya admite, pero no forman parte de este alcance.
+<sub>Según el historial de este repositorio. El equipo completo, de 18 personas, está en [Nexus-Battle-Web](https://github.com/Dabji/Nexus-Battle-Web#-equipo).</sub>
 
-## Entrega de compras
+## 📄 Licencia
 
-El contrato HMAC, resultados idempotentes, rechazo terminal y requisitos de Mongo replica set estan en [docs/purchase-grants.md](docs/purchase-grants.md).
+Código bajo [licencia MIT](LICENSE). Proyecto académico de la Universidad Pontificia Bolivariana (UPB). El arte y la marca que aparecen en las capturas se rigen por el [inventario de recursos de Web](https://github.com/Dabji/Nexus-Battle-Web/blob/main/docs/assets/inventario-activos.md).
 
-## Resolución de propietarios por producto (HU-38)
+---
 
-Contrato interno de solo lectura para que Notifications resuelva a qué jugadores dirigir una notificación de suspensión/reactivación de catálogo, sin acceder directamente a esta base de datos. No transfiere ownership de datos ni implica correo. Detalle del contrato, autenticación e índice en [docs/product-owners.md](docs/product-owners.md).
+<div align="center">
 
-## Contribución
+## 🇺🇸 English
 
-### Premios de torneo HU-86
+</div>
 
-`POST /api/internal/v1/inventory/tournament-prizes` acepta exclusivamente HMAC
-de Tournament. Valida héroe propio y épica activa/compatible de Catálogo; concede
-una unidad con operación y recibo atómicos en Mongo, sin equiparla. Replay recupera
-el mismo recibo. [Contrato, errores, migración 017 y límites](docs/tournament-prizes.md).
-La aceptación del campeón real depende de HU-85/HU-80 y la política de producto G2.
+**Player-Inventory** owns everything a player has in Nexus Battles VI: heroes, gear, experience and rewards.
 
-Se aplican las convenciones descritas en [CONTRIBUTING.md](CONTRIBUTING.md) y la [política de trazabilidad entre repositorios](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/blob/main/docs/governance/cross-repository-traceability.md) de Management.
+- **Eight hero types**, each with up to 2 weapons, 6 armor pieces and 2 items, and levels 1 to 8.
+- **One atomic document per inventory:** it changes as a whole or not at all.
+- **Idempotent grants:** repeating an operation never gives an item twice.
+- **Commitments** lock items on auction and heroes in battle.
+- **Clean + Hexagonal**, 88 test files and an 80% coverage floor.
 
-## Licencia
+**Run it:** `npm ci && npm run build && npm start` with Node.js 24. It stores data in memory by default; API docs at <http://localhost:3002/api/docs>.
 
-`Licensing pending project governance`. Este repositorio todavía no tiene una licencia asignada; su definición requiere autorización del gobierno del proyecto.
+<details>
+<summary><b>All 15 repositories</b></summary>
+
+|     | Repository                                                             | What it does                            | Data / tech     |
+| --- | ---------------------------------------------------------------------- | --------------------------------------- | --------------- |
+| 🎮  | [Web](https://github.com/Dabji/Nexus-Battle-Web)                       | The app: everything the player sees     | React           |
+| 🔐  | [Account](https://github.com/Dabji/Nexus-Battle-Account)               | Sign-up, sessions, roles and sanctions  | PostgreSQL      |
+| 🎒  | **Player-Inventory** ← you are here                                    | Heroes, gear, chests and inventory      | MongoDB         |
+| 📚  | [Catalog](https://github.com/Dabji/Nexus-Battle-Catalog)               | Products, skills and their back office  | MongoDB         |
+| 🛒  | [Commerce](https://github.com/Dabji/Nexus-Battle-Commerce)             | Cart, orders and simulated checkout     | PostgreSQL      |
+| ⚔️  | [Combat](https://github.com/Dabji/Nexus-Battle-Combat)                 | Turn-based battles, chat and combat AI  | MongoDB         |
+| 🗺️  | [Missions](https://github.com/Dabji/Nexus-Battle-Missions)             | Missions, difficulties and rewards      | PostgreSQL      |
+| 🏆  | [Tournament](https://github.com/Dabji/Nexus-Battle-Tournament)         | Double-elimination tournaments          | PostgreSQL      |
+| 🔨  | [Auction](https://github.com/Dabji/Nexus-Battle-Auction)               | Auctions, bids and auto-bid             | PostgreSQL      |
+| 💰  | [Wallet](https://github.com/Dabji/Nexus-Battle-Wallet)                 | Credits, holds and stakes               | PostgreSQL      |
+| 💬  | [Community](https://github.com/Dabji/Nexus-Battle-Community)           | Comments, reviews and moderation        | PostgreSQL      |
+| 🔔  | [Notifications](https://github.com/Dabji/Nexus-Battle-Notifications)   | In-app alerts and emails                | MongoDB         |
+| 🤖  | [Chatbot](https://github.com/Dabji/Nexus-Battle-Chatbot)               | In-house Python assistant, no LLM       | PostgreSQL      |
+| ☁️  | [Infrastructure](https://github.com/Dabji/Nexus-Battle-Infrastructure) | AWS with Terraform, ADRs and deployment | Terraform       |
+| 📋  | [Management](https://github.com/Dabji/Nexus-Battle-Management)         | Backlog, user stories and Scrum         | GitHub Projects |
+
+</details>
+
+Code under the [MIT License](LICENSE). Academic project of the Universidad Pontificia Bolivariana (UPB).
