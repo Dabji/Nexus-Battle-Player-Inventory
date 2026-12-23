@@ -17,7 +17,7 @@ import type { Db } from 'mongodb'
 export const up = async (db: Db): Promise<void> => {
   await db
     .collection('inventories')
-    .createIndex({ 'slots.itemId': 1 }, { name: 'owners_by_product' })
+    .createIndex({ 'slots.itemId': 1 }, { name: 'owners_by_product' }, undefined)
 }
 
 export const down = async (db: Db): Promise<void> => {
