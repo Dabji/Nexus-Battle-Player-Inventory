@@ -2,8 +2,8 @@
 
 Player/Inventory es la **única** autoridad de la XP acumulada y del nivel del héroe (HU-08). Missions le pide acreditar experiencia por una operación interna; esta página resume **cómo la recibe este servicio**. El contrato completo vive en Infrastructure y **no se duplica aquí**:
 
-- HU-09: [`hu-09-experience-reward-v1`](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-09-experience-reward-v1.md) §7.
-- HU-10: [`hu-10-mission-completion-reward-v1`](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-10-mission-completion-reward-v1.md) §8.
+- HU-09: [`hu-09-experience-reward-v1`](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-09-experience-reward-v1.md) §7.
+- HU-10: [`hu-10-mission-completion-reward-v1`](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/develop/docs/contracts/hu-10-mission-completion-reward-v1.md) §8.
 
 ```text
 POST /api/internal/v1/players/{playerId}/heroes/{heroId}/experience

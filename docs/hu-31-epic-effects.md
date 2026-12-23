@@ -6,15 +6,15 @@ el efecto general cuando existe y añade el específico únicamente al coincidir
 los subtipos. Los resultados son datos derivados, sin ejecutar combate ni
 modificar estadísticas base.
 
-Trazabilidad: [HU-31 / RF-31](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/78),
-[diseño #206](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/206),
-[implementación #207](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/207)
-y [pruebas #208](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/208).
+Trazabilidad: [HU-31 / RF-31](https://github.com/Dabji/Nexus-Battle-Management/issues/78),
+[diseño #206](https://github.com/Dabji/Nexus-Battle-Management/issues/206),
+[implementación #207](https://github.com/Dabji/Nexus-Battle-Management/issues/207)
+y [pruebas #208](https://github.com/Dabji/Nexus-Battle-Management/issues/208).
 
 ## Fuentes y precisión funcional vigente
 
 El diseño incorpora la
-[corrección funcional de HU-31.1, comentario 5440869020](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/206#issuecomment-5440869020).
+[corrección funcional de HU-31.1, comentario 5440869020](https://github.com/Dabji/Nexus-Battle-Management/issues/206#issuecomment-5440869020).
 Ese comentario precisa dos puntos de los bodies anteriores:
 
 - La coincidencia compara ocho **subtipos**, no las familias `guerrero`, `mago`
@@ -28,7 +28,7 @@ Tabla 20, «Habilidades Épicas de los Héroes» (página 31 del documento origi
 
 El vocabulario implementado reutiliza
 [`HERO_SUBTYPES`](../src/domain/value-objects/hero-subtype.ts) de HU-28. Su origen es
-el [registro aprobado `hero-subtypes-v1`](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/4d3d5e80073f5a7fbaaf19eb8fe8da2c91f33f08/docs/contracts/catalog/hero-subtypes-v1.yaml).
+el [registro aprobado `hero-subtypes-v1`](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/4d3d5e80073f5a7fbaaf19eb8fe8da2c91f33f08/docs/contracts/catalog/hero-subtypes-v1.yaml).
 Los nombres de presentación de la tabla se traducen a esos códigos; el resolver
 no infiere un subtipo a partir de una familia o nombre libre.
 
@@ -291,7 +291,7 @@ del estado activo. Recibir una definición por parámetro no demuestra que esa
 
 ### Brecha de representación de Tabla 20 en Catalog
 
-El [contrato canónico V1](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/blob/4d3d5e80073f5a7fbaaf19eb8fe8da2c91f33f08/docs/contracts/catalog-product-v1.openapi.yaml)
+El [contrato canónico V1](https://github.com/Dabji/Nexus-Battle-Infrastructure/blob/4d3d5e80073f5a7fbaaf19eb8fe8da2c91f33f08/docs/contracts/catalog-product-v1.openapi.yaml)
 modela `specificEffect` como **un solo** efecto estructurado. Varias filas de
 Tabla 20 combinan dos modificaciones independientes; por ejemplo, Golpe de
 defensa contiene daño **y** crítico. La unión actual no permite expresar ambos
@@ -357,18 +357,18 @@ la matriz no sustituyen esa evidencia ni la aceptación de CA-07.
 
 Revisión remota: **3 de septiembre de 2026**. HU-31 depende directamente de
 HU-28, y HU-28 de HU-27. Las historias
-[HU-27 #74](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/74) y
-[HU-28 #75](https://github.com/Nexus-Battle-VI/Nexus-Battle-Management/issues/75)
+[HU-27 #74](https://github.com/Dabji/Nexus-Battle-Management/issues/74) y
+[HU-28 #75](https://github.com/Dabji/Nexus-Battle-Management/issues/75)
 figuran cerradas. Las implementaciones siguientes están fusionadas en `develop`:
 
-| Repositorio      | Dependencia                                                                                            | Commit integrado                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Player-Inventory | [HU-27, PR #15](https://github.com/Nexus-Battle-VI/Nexus-Battle-Player-Inventory/pull/15)              | `f568937537dd7869eb510c47f85f8bcd2b150dd8` |
-| Player-Inventory | [HU-28, PR #16](https://github.com/Nexus-Battle-VI/Nexus-Battle-Player-Inventory/pull/16)              | `e8c453b8ee81b02261497871d5cb233b9641eb2f` |
-| Catalog          | [Lectura canónica HU-27, PR #40](https://github.com/Nexus-Battle-VI/Nexus-Battle-Catalog/pull/40)      | `f23554de4859d72e4473ee6f24ad11ae6d6a048a` |
-| Web              | [Inventario HU-27, PR #68](https://github.com/Nexus-Battle-VI/Nexus-Battle-Web/pull/68)                | `80dea21a0af0ed8c3f59778d0eeff1528c410615` |
-| Web              | [Equipamiento HU-28, PR #70](https://github.com/Nexus-Battle-VI/Nexus-Battle-Web/pull/70)              | `1fff83995f47526302057967171f2b798f0fad4f` |
-| Infrastructure   | [Inventario → Catalog, PR #81](https://github.com/Nexus-Battle-VI/Nexus-Battle-Infrastructure/pull/81) | `ee6311e10de8cd91b5513993590ba861897dd6e8` |
+| Repositorio      | Dependencia                                                                                  | Commit integrado                           |
+| ---------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Player-Inventory | [HU-27, PR #15](https://github.com/Dabji/Nexus-Battle-Player-Inventory/pull/15)              | `f568937537dd7869eb510c47f85f8bcd2b150dd8` |
+| Player-Inventory | [HU-28, PR #16](https://github.com/Dabji/Nexus-Battle-Player-Inventory/pull/16)              | `e8c453b8ee81b02261497871d5cb233b9641eb2f` |
+| Catalog          | [Lectura canónica HU-27, PR #40](https://github.com/Dabji/Nexus-Battle-Catalog/pull/40)      | `f23554de4859d72e4473ee6f24ad11ae6d6a048a` |
+| Web              | [Inventario HU-27, PR #68](https://github.com/Dabji/Nexus-Battle-Web/pull/68)                | `80dea21a0af0ed8c3f59778d0eeff1528c410615` |
+| Web              | [Equipamiento HU-28, PR #70](https://github.com/Dabji/Nexus-Battle-Web/pull/70)              | `1fff83995f47526302057967171f2b798f0fad4f` |
+| Infrastructure   | [Inventario → Catalog, PR #81](https://github.com/Dabji/Nexus-Battle-Infrastructure/pull/81) | `ee6311e10de8cd91b5513993590ba861897dd6e8` |
 
 Esta rama, `codex/hu31-epic-effects`, parte del `develop` de Player-Inventory
 `e9eb7339ef731f88d365012a2b937b21fa400dcf`, que además incorpora los grants de
@@ -384,10 +384,10 @@ revisión del repositorio.
 En el PR se referencian las cuatro issues con su repositorio completo:
 
 ```text
-Refs Nexus-Battle-VI/Nexus-Battle-Management#78
-Refs Nexus-Battle-VI/Nexus-Battle-Management#206
-Refs Nexus-Battle-VI/Nexus-Battle-Management#207
-Refs Nexus-Battle-VI/Nexus-Battle-Management#208
+Refs Dabji/Nexus-Battle-Management#78
+Refs Dabji/Nexus-Battle-Management#206
+Refs Dabji/Nexus-Battle-Management#207
+Refs Dabji/Nexus-Battle-Management#208
 ```
 
 La HU padre no se cierra automáticamente. El resolver y sus pruebas pueden
